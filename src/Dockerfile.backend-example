@@ -1,0 +1,30 @@
+# ── Dockerfile de ejemplo para ASP.NET Core ───────────────────────────────────
+# Copia este archivo a la carpeta raíz de tu backend y renómbralo a "Dockerfile"
+
+# ── Stage 1: Build ────────────────────────────────────────────────────────────
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS builder
+# Cambia 8.0 por 9.0 si usas .NET 9
+
+WORKDIR /app
+
+# Restaurar dependencias primero (capa de caché)
+COPY *.sln ./
+COPY src/ ./src/
+RUN dotnet restore
+
+# Publicar en modo Release
+RUN dotnet publish src/SIGI.API/SIGI.API.csproj \
+    -c Release \
+    -o /publish \
+    --no-restore
+# Ajusta la ruta al .csproj de tu proyecto principal
+
+# ── Stage 2: Runtime ──────────────────────────────────────────────────────────
+FROM mcr.microsoft.com/dotnet/aspnet:8.0
+
+WORKDIR /app
+COPY --from=builder /publish .
+
+EXPOSE 5000
+ENTRYPOINT ["dotnet", "SIGI.API.dll"]
+# Cambia SIGI.API.dll por el nombre real del ensamblado de tu proyecto

@@ -1,0 +1,76 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  SIGI — Compose de distribución
+#  El usuario final solo necesita este archivo + Docker Desktop.
+#  No requiere clonar ningún repositorio.
+#
+#  Uso:
+#    docker compose -f docker-compose.release.yml up -d
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── 1. SQL Server ────────────────────────────────────────────────────────
+  sigi-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sigi-db
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "SigiLocal@2024!"
+      MSSQL_PID: "Developer"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sigi-db-data:/var/opt/mssql
+    networks:
+      - sigi-net
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost",
+             "-U", "sa", "-P", "SigiLocal@2024!", "-Q", "SELECT 1", "-No"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ── 2. Backend ───────────────────────────────────────────────────────────
+  sigi-backend:
+    image: DOCKER_USER/sigi-backend:latest   # reemplazado por publish.sh
+    container_name: sigi-backend
+    restart: unless-stopped
+    expose:
+      - "5000"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:5000
+      ConnectionStrings__DefaultConnection: >-
+        Server=sigi-db,1433;
+        Database=SIGI;
+        User Id=sa;
+        Password=SigiLocal@2024!;
+        TrustServerCertificate=True;
+        MultipleActiveResultSets=True;
+    depends_on:
+      sigi-db:
+        condition: service_healthy
+    networks:
+      - sigi-net
+
+  # ── 3. Frontend ──────────────────────────────────────────────────────────
+  sigi-frontend:
+    image: DOCKER_USER/sigi-frontend:latest  # reemplazado por publish.sh
+    container_name: sigi-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - sigi-backend
+    networks:
+      - sigi-net
+
+volumes:
+  sigi-db-data:
+
+networks:
+  sigi-net:
+    driver: bridge
