@@ -76,7 +76,7 @@ interface CartItem extends Product { qty: number; }
         </div>
       </div>
 
-      <div class="grid-21">
+      <div class="grid-catalog">
         <!-- Catalog -->
         <div class="card">
           <div class="card-head">
@@ -89,21 +89,21 @@ interface CartItem extends Product { qty: number; }
             <div style="flex:1">
               <div class="input-group">
                 <sigi-icon name="search" />
-                <input class="input" [ngModel]="q()" (ngModelChange)="q.set($event)" placeholder="Buscar productos…" />
+                <input class="input" [ngModel]="q()" (ngModelChange)="setQ($event)" placeholder="Buscar productos…" />
               </div>
             </div>
-            <select class="select" [ngModel]="catFilter()" (ngModelChange)="catFilter.set($event)" style="width:180px">
+            <select class="select" [ngModel]="catFilter()" (ngModelChange)="setCat($event)" style="width:180px">
               <option value="">Todas las categorías</option>
               <option *ngFor="let c of categories()" [value]="c">{{ c }}</option>
             </select>
           </div>
-          <div style="max-height:560px;overflow:auto">
+          <div style="max-height:520px;overflow:auto">
             <table class="tbl">
               <thead><tr>
                 <th>Producto</th><th>Categoría</th><th class="num">Precio</th><th class="num">Stock</th><th></th>
               </tr></thead>
               <tbody>
-                <tr *ngFor="let p of filtered()" (click)="addItem(p)" style="cursor:pointer"
+                <tr *ngFor="let p of pagedProducts()" (click)="addItem(p)" style="cursor:pointer"
                     [style.background]="inCart(p) ? 'var(--bg-active)' : ''">
                   <td>
                     <div style="font-weight:500">{{ p.name }}</div>
@@ -129,10 +129,23 @@ interface CartItem extends Product { qty: number; }
               </tbody>
             </table>
           </div>
+          <!-- Paginación catálogo -->
+          <div style="padding:8px 16px;display:flex;align-items:center;justify-content:space-between;
+                      border-top:1px solid var(--border-soft);font-size:12px;color:var(--fg-muted)">
+            <span>{{ filtered().length }} productos · Página {{ page() }} de {{ totalPages() }}</span>
+            <div style="display:flex;gap:4px">
+              <button class="btn ghost sm" [disabled]="page() <= 1" (click)="page.update(p => p - 1)">
+                <sigi-icon name="chevL" [size]="13" /> Anterior
+              </button>
+              <button class="btn ghost sm" [disabled]="page() >= totalPages()" (click)="page.update(p => p + 1)">
+                Siguiente <sigi-icon name="chevR" [size]="13" />
+              </button>
+            </div>
+          </div>
         </div>
 
         <!-- Cart -->
-        <div class="card">
+        <div class="card catalog-side">
           <div class="card-head">
             <div>
               <h3 class="card-title">Carrito</h3>
@@ -197,6 +210,8 @@ export class VendedorSellComponent implements OnInit {
   loading = signal(false);
   q         = signal('');
   catFilter = signal('');
+  page      = signal(1);
+  readonly PAGE_SIZE = 100;
 
   categories = computed(() => [...new Set(this.products().map(p => p.category?.name).filter(Boolean) as string[])]);
   filtered   = computed(() => {
@@ -209,6 +224,10 @@ export class VendedorSellComponent implements OnInit {
       (!q   || p.name.toLowerCase().includes(q))
     );
   });
+  pagedProducts = computed(() =>
+    this.filtered().slice((this.page() - 1) * this.PAGE_SIZE, this.page() * this.PAGE_SIZE)
+  );
+  totalPages = computed(() => Math.max(1, Math.ceil(this.filtered().length / this.PAGE_SIZE)));
   subtotal = computed(() => this.items().reduce((s, it) => s + it.price * it.qty, 0));
   totalUnits = computed(() => this.items().reduce((s, it) => s + it.qty, 0));
   anyOverStock = computed(() => this.items().some(it => it.qty > it.quantity));
@@ -271,11 +290,15 @@ export class VendedorSellComponent implements OnInit {
     });
   }
 
+  setQ(v: string)   { this.q.set(v);        this.page.set(1); }
+  setCat(v: string) { this.catFilter.set(v); this.page.set(1); }
+
   resetCart() {
     this.items.set([]);
     this.confirmed.set(null);
     this.step.set('cart');
     this.q.set('');
     this.catFilter.set('');
+    this.page.set(1);
   }
 }

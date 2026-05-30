@@ -36,10 +36,10 @@ import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
         <div style="flex:1;min-width:220px">
           <div class="input-group">
             <sigi-icon name="search" />
-            <input class="input" [ngModel]="q()" (ngModelChange)="q.set($event)" placeholder="Buscar productos…" />
+            <input class="input" [ngModel]="q()" (ngModelChange)="setQ($event)" placeholder="Buscar productos…" />
           </div>
         </div>
-        <select class="select" [ngModel]="catFilter()" (ngModelChange)="catFilter.set($event)" style="width:200px">
+        <select class="select" [ngModel]="catFilter()" (ngModelChange)="setCat($event)" style="width:200px">
           <option value="">Todas las categorías</option>
           <option *ngFor="let c of categories()" [value]="c.id">{{ c.name }}</option>
         </select>
@@ -65,7 +65,7 @@ import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
                 <th></th>
               </tr></thead>
               <tbody>
-                <tr *ngFor="let p of filtered()">
+                <tr *ngFor="let p of pagedFiltered()">
                   <td>
                     <div style="font-weight:500">{{ p.name }}</div>
                     <div class="mono" style="font-size:11px;color:var(--fg-muted)">{{ p.id }}</div>
@@ -127,10 +127,14 @@ import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
             </table>
           </div>
           <div style="padding:10px 16px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border-soft);font-size:12px;color:var(--fg-muted)">
-            <span>Mostrando {{ filtered().length }} de {{ products().length }}</span>
+            <span>{{ filtered().length }} de {{ products().length }} productos · Página {{ page() }} de {{ totalPages() }}</span>
             <div style="display:flex;gap:4px">
-              <button class="btn ghost sm" disabled><sigi-icon name="chevL" /> Anterior</button>
-              <button class="btn ghost sm">Siguiente <sigi-icon name="chevR" /></button>
+              <button class="btn ghost sm" [disabled]="page() <= 1" (click)="page.update(p => p - 1)">
+                <sigi-icon name="chevL" [size]="13" /> Anterior
+              </button>
+              <button class="btn ghost sm" [disabled]="page() >= totalPages()" (click)="page.update(p => p + 1)">
+                Siguiente <sigi-icon name="chevR" [size]="13" />
+              </button>
             </div>
           </div>
         </div>
@@ -202,6 +206,8 @@ export class BodegaProductsComponent implements OnInit {
   q         = signal('');
   catFilter = signal('');
   sort      = signal({ key: 'name', dir: 'asc' });
+  page      = signal(1);
+  readonly PAGE_SIZE = 100;
   form: any = {};
 
   get isAdmin() { return this.auth.role() === 'Administrador'; }
@@ -221,6 +227,10 @@ export class BodegaProductsComponent implements OnInit {
     });
     return l;
   });
+  pagedFiltered = computed(() =>
+    this.filtered().slice((this.page() - 1) * this.PAGE_SIZE, this.page() * this.PAGE_SIZE)
+  );
+  totalPages = computed(() => Math.max(1, Math.ceil(this.filtered().length / this.PAGE_SIZE)));
 
   constructor(
     public router: Router,
@@ -235,8 +245,12 @@ export class BodegaProductsComponent implements OnInit {
     this.categoryService.getAll().subscribe({ next: c => this.categories.set(c), error: () => {} });
   }
 
+  setQ(v: string)   { this.q.set(v);        this.page.set(1); }
+  setCat(v: string) { this.catFilter.set(v); this.page.set(1); }
+
   sortBy(key: string) {
     this.sort.update(s => ({ key, dir: s.key === key && s.dir === 'asc' ? 'desc' : 'asc' }));
+    this.page.set(1);
   }
   sortIcon(key: string): string {
     const s = this.sort();

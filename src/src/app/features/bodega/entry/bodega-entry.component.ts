@@ -89,7 +89,7 @@ interface CartItem { product: Product; qty: number; }
         </div>
       </div>
 
-      <div style="display:grid;grid-template-columns:1fr 380px;gap:16px;align-items:start">
+      <div class="grid-catalog">
 
         <!-- Left: product browser -->
         <div class="card">
@@ -102,16 +102,16 @@ interface CartItem { product: Product; qty: number; }
           <div style="padding:12px 16px;border-bottom:1px solid var(--border-soft)">
             <div class="input-group">
               <sigi-icon name="search" />
-              <input class="input" [ngModel]="q()" (ngModelChange)="q.set($event)" placeholder="Buscar por nombre…" />
+              <input class="input" [ngModel]="q()" (ngModelChange)="setQ($event)" placeholder="Buscar por nombre…" />
             </div>
           </div>
-          <div style="max-height:520px;overflow-y:auto">
+          <div style="max-height:460px;overflow-y:auto">
             <table class="tbl">
               <thead><tr>
                 <th>Producto</th><th>Categoría</th><th>Estado</th><th class="num">Stock</th><th></th>
               </tr></thead>
               <tbody>
-                <tr *ngFor="let p of filtered()"
+                <tr *ngFor="let p of pagedFiltered()"
                     (click)="toggleCart(p)"
                     style="cursor:pointer"
                     [style.background]="isInCart(p.id) ? 'var(--bg-active)' : ''">
@@ -141,10 +141,23 @@ interface CartItem { product: Product; qty: number; }
               </tbody>
             </table>
           </div>
+          <!-- Paginación productos -->
+          <div style="padding:8px 16px;display:flex;align-items:center;justify-content:space-between;
+                      border-top:1px solid var(--border-soft);font-size:12px;color:var(--fg-muted)">
+            <span>{{ filtered().length }} productos · Página {{ page() }} de {{ totalPages() }}</span>
+            <div style="display:flex;gap:4px">
+              <button class="btn ghost sm" [disabled]="page() <= 1" (click)="page.update(p => p - 1)">
+                <sigi-icon name="chevL" [size]="13" /> Anterior
+              </button>
+              <button class="btn ghost sm" [disabled]="page() >= totalPages()" (click)="page.update(p => p + 1)">
+                Siguiente <sigi-icon name="chevR" [size]="13" />
+              </button>
+            </div>
+          </div>
         </div>
 
         <!-- Right: cart -->
-        <div style="display:flex;flex-direction:column;gap:12px;position:sticky;top:80px">
+        <div class="catalog-side" style="display:flex;flex-direction:column;gap:12px">
           <div class="card">
             <div class="card-head" style="padding-bottom:12px">
               <div>
@@ -302,7 +315,9 @@ export class BodegaEntryComponent implements OnInit {
   npErrors       = signal<Record<string, string>>({});
   npForm = { name: '', categoryId: '', price: 0, minimumStock: 5, description: '' };
 
-  q = signal('');
+  q    = signal('');
+  page = signal(1);
+  readonly PAGE_SIZE = 100;
 
   filtered = computed(() => {
     const q = this.q().toLowerCase();
@@ -310,6 +325,10 @@ export class BodegaEntryComponent implements OnInit {
       !q || p.name.toLowerCase().includes(q)
     );
   });
+  pagedFiltered = computed(() =>
+    this.filtered().slice((this.page() - 1) * this.PAGE_SIZE, this.page() * this.PAGE_SIZE)
+  );
+  totalPages = computed(() => Math.max(1, Math.ceil(this.filtered().length / this.PAGE_SIZE)));
 
   totalUnits = computed(() => this.cart().reduce((s, i) => s + i.product.quantity + i.qty, 0));
 
@@ -394,11 +413,14 @@ export class BodegaEntryComponent implements OnInit {
     });
   }
 
+  setQ(v: string) { this.q.set(v); this.page.set(1); }
+
   reset() {
     this.cart.set([]);
     this.results.set([]);
     this.step.set('form');
     this.q.set('');
+    this.page.set(1);
   }
 
   // ── New product modal ─────────────────────────────────────────────
